@@ -179,6 +179,7 @@ export function GraphSceneOnStage(props: GraphSceneOnStageProps) {
       transition: pr.transition,
       labelReach: pr.labelReach,
       frameRadius: pr.frameRadius,
+      theme: { mode: theme.mode, background: theme.background, link: theme.link },
     };
   };
 

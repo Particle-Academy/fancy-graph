@@ -5,7 +5,9 @@ import { renderToStaticMarkup } from "react-dom/server";
 import * as THREE from "@particle-academy/fancy-3d-three/three";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { GraphData, IndexedGraph } from "../src/core";
-import { GraphSceneOnStage, GraphView3D, type GraphLayer3D, type GraphScene3DHandle, type GraphSceneOnStageProps, type StageLike } from "../src/three/index";
+import { GraphSceneOnStage, GraphView3D, type GraphLayer3D, type GraphScene3DHandle, type GraphSceneOnStageProps, type LayerFrame3D, type StageLike } from "../src/three/index";
+import { parseColor } from "../src/color";
+import { DARK_THEME, LIGHT_THEME } from "../src/theme";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -164,6 +166,20 @@ describe("<GraphSceneOnStage> layers and labels", () => {
     act(() => s.frame());
     // From -x, node c (x = 100) is farthest, so it is drawn first.
     expect(order[0]).toBe(2);
+  });
+
+  it("hands layers the resolved theme every frame, and follows a theme change", () => {
+    let seen: LayerFrame3D["theme"];
+    const link: GraphLayer3D = { mount: () => {}, update: (f) => { seen = f.theme; }, dispose: () => {} };
+    const renderers = { link };
+    const s = mount(true, { renderers, theme: "light" });
+    expect(seen?.mode).toBe("light");
+    expect(seen?.background).toEqual(parseColor(LIGHT_THEME.background));
+    expect(seen?.link).toEqual(parseColor(LIGHT_THEME.link));
+    act(() => root.render(<GraphSceneOnStage stage={s.stage} data={data} layout={line} reducedMotion renderers={renderers} theme="dark" />));
+    act(() => s.frame());
+    expect(seen?.mode).toBe("dark");
+    expect(seen?.link).toEqual(parseColor(DARK_THEME.link));
   });
 
   it("labels the selection in the stage overlay, as text", () => {

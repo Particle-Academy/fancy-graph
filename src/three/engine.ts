@@ -9,7 +9,7 @@ import { createLayoutRunner, type GraphLayout, type LayoutRunner } from "../layo
 import { truncateLabel, type GraphLimits } from "../limits";
 import type { GraphCluster, IndexedGraph, Vec3 } from "../types";
 import { linkLayer3D, nodeLayer3D } from "./layers";
-import type { GraphLayer3D, GraphRenderers3D, LayerFrame3D, StageLike } from "./types";
+import type { GraphLayer3D, GraphRenderers3D, LayerFrame3D, LayerTheme3D, StageLike } from "./types";
 
 export type ClusterSource3D = "group" | GraphCluster[] | ((graph: IndexedGraph, positions: Float32Array, meta: unknown) => GraphCluster[]);
 
@@ -33,6 +33,8 @@ export interface Engine3DOptions {
   labelReach?: (index: number, meta: unknown) => number;
   /** The world radius selecting a node frames, or null for the default. */
   frameRadius?: (index: number, meta: unknown) => number | null;
+  /** The resolved theme's mode and colours, handed to layers each frame. */
+  theme?: { mode: "light" | "dark"; background: string; link: string };
 }
 
 /** A named set of nodes a layout exposes as `meta.constellations` (the cosmos does). */
@@ -134,6 +136,7 @@ export class StageEngine {
   private reachWorld: Float32Array | null = null;
   private reachPx = new Float32Array(0);
   private constellation: string | null = null;
+  private layerTheme: LayerTheme3D | undefined = undefined;
   private constellationMembers: Set<number> | null = null;
   private effectiveMatches: Set<number> | null = null;
   private texts: (string | undefined)[] = [];
@@ -408,6 +411,8 @@ export class StageEngine {
   }
 
   private refreshStyle() {
+    const t = this.opts.theme;
+    this.layerTheme = t ? { mode: t.mode, background: parseColor(t.background), link: parseColor(t.link) } : undefined;
     const g = this.graph;
     if (!g) return;
     const meta = this.runner?.meta;
@@ -719,6 +724,7 @@ export class StageEngine {
       linkVisibility: effectiveLinkVisibility(this.opts.linkVisibility, this.visible("links")),
       layers: this.opts.layers ?? {},
       constellation: this.constellation,
+      theme: this.layerTheme,
     };
     for (const l of this.layers) if (l.group.visible) l.layer.update(frame);
     this.paintLabels(g, W, H, view, f);

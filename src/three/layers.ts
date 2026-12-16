@@ -293,32 +293,59 @@ const LINE_VS = /* glsl */ `
 in vec3 position; in vec4 aColor; uniform mat4 viewMatrix, projectionMatrix; out vec4 vColor;
 void main(){ vColor = aColor; gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.); }`;
 const LINE_FS = /* glsl */ `
-precision mediump float; in vec4 vColor; out vec4 o; void main(){ o = vec4(vColor.rgb * vColor.a, 0.); }`;
+precision mediump float; in vec4 vColor; out vec4 o; void main(){ o = vec4(vColor.rgb * vColor.a, vColor.a); }`;
+
+/** True when a 0..1 rgb background is light (relative luminance above one half), where added light clips to white. */
+export function isLightBackground(rgb: readonly [number, number, number]): boolean {
+  const lin = (c: number) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  return 0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]) > 0.5;
+}
 
 export interface LinkLayer3DOptions {
-  /** Per-link colour (0..1 rgb). Defaults to each endpoint's node colour. */
+  /**
+   * Per-link colour (0..1 rgb). Defaults to each endpoint's node colour over a
+   * dark background, and to the theme's link colour (`theme.link`) over a light
+   * one, as the 2D view draws.
+   */
   color?: (link: IndexedLink, frame: LayerFrame3D) => [number, number, number] | null;
   /** Per-link opacity. Defaults: active 0.85, normal 0.22, dimmed 0.04. */
   alpha?: (link: IndexedLink, state: number, frame: LayerFrame3D) => number;
+  /**
+   * Default: follows the background. `"additive"` (glowing light) over a dark
+   * one or when the frame carries no theme, `"premultiplied"` (ordinary
+   * see-through lines) over a light one, where added light would clip to white.
+   */
   blending?: Blending3D;
 }
 
-/** The default links: one LineSegments, rewritten from live positions each frame, additive light. */
+/** The default links: one LineSegments, rewritten from live positions each frame: additive light on dark, plain lines on light. */
 export function linkLayer3D(opts: LinkLayer3DOptions = {}): GraphLayer3D {
   let lines: THREE.LineSegments | null = null;
   let buffer: THREE.InterleavedBuffer | null = null;
   let mat: ReturnType<typeof createLayerMaterial> | null = null;
   let ctx: LayerContext3D | null = null;
+  let mode: Blending3D | null = null;
+  const setMode = (m: Blending3D) => {
+    if (!mat || m === mode) return;
+    applyBlending(mat, m);
+    mode = m;
+  };
   return {
     mount(c) {
       ctx = c;
+      mode = null;
       buffer = new THREE.InterleavedBuffer(new Float32Array(Math.max(1, c.graph.links.length) * 14), 7);
       buffer.setUsage(THREE.DynamicDrawUsage);
       const geo = new THREE.BufferGeometry();
       geo.setAttribute("position", new THREE.InterleavedBufferAttribute(buffer, 3, 0));
       geo.setAttribute("aColor", new THREE.InterleavedBufferAttribute(buffer, 4, 3));
       geo.setDrawRange(0, 0);
-      mat = createLayerMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, blending: opts.blending ?? "premultiplied" });
+      mat = createLayerMaterial({ vertexShader: LINE_VS, fragmentShader: LINE_FS, blending: opts.blending ?? "additive" });
+      // The fragment writes premultiplied colour (rgb * a, a), so three's built-in
+      // modes must not multiply by alpha again: additive becomes (One, One), the
+      // glow the links always had, and normal becomes premultiplied "over".
+      mat.premultipliedAlpha = true;
+      mode = opts.blending ?? "additive";
       lines = new THREE.LineSegments(geo, mat);
       lines.name = "fancy-graph-links";
       lines.frustumCulled = false;
@@ -328,6 +355,10 @@ export function linkLayer3D(opts: LinkLayer3DOptions = {}): GraphLayer3D {
     update(f) {
       if (!lines || !buffer || !mat) return;
       updateKit(mat.uniforms, f);
+      // Added light clips to white over a light background: there, draw plain see-through lines in the theme's link colour.
+      const light = !!f.theme && isLightBackground(f.theme.background);
+      setMode(opts.blending ?? (light ? "premultiplied" : "additive"));
+      const themeLink = light ? f.theme!.link : null;
       let v = 0;
       if (f.linkVisibility !== "none") {
         const data = buffer.array as Float32Array;
@@ -337,7 +368,7 @@ export function linkLayer3D(opts: LinkLayer3DOptions = {}): GraphLayer3D {
           if (f.linkVisibility === "focus" && anyFocus && state !== LINK_ACTIVE) continue;
           const alpha = opts.alpha ? opts.alpha(l, state, f) : state === LINK_ACTIVE ? 0.85 : state === LINK_DIMMED ? 0.04 : 0.22;
           if (alpha <= 0) continue;
-          const own = opts.color?.(l, f) ?? null;
+          const own = opts.color?.(l, f) ?? themeLink;
           for (let e = 0; e < 2; e++) {
             const i = e ? l.b : l.a;
             const at = v * 7;
@@ -362,6 +393,7 @@ export function linkLayer3D(opts: LinkLayer3DOptions = {}): GraphLayer3D {
       lines = null;
       buffer = null;
       mat = null;
+      mode = null;
     },
   };
 }

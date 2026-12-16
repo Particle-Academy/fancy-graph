@@ -10,6 +10,25 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **3D links show on the light theme.** In `GraphView3D` on a light theme,
+  links were invisible: the link shader wrote alpha 0, so its blending only
+  ever added light, and light added to the near-white background clipped to
+  white. The links now write real premultiplied alpha. Over a light background
+  they draw as ordinary see-through lines in the theme's link colour
+  (`theme.link`, `--fancy-graph-link`), as the 2D view does. Over a dark one
+  they keep the additive glow in each endpoint's node colour, pixel for pixel
+  as before. **Consumer action:** none. `linkLayer3D`'s `color`, `alpha` and
+  `blending` options work as before, and an explicit `blending` wins over the
+  theme. With no option set, blending now follows the background where it was
+  fixed at `"premultiplied"`, which with the old shader looked additive.
+  `blending: "additive"` and `"normal"` used to draw no link at all and now
+  draw them. Custom layers get the resolved theme on every frame as
+  `frame.theme` (`mode`, `background`, `link`, as 0..1 rgb; new type
+  `LayerTheme3D`). A custom engine that supplies no theme keeps the dark-look
+  links.
+
 ## [0.5.0] - 2026-11-28
 
 **Every view goes full screen, with its whole control UX inside, and the

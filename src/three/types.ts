@@ -78,6 +78,17 @@ export interface LayerFrame3D {
   layers?: Partial<Record<string, boolean>>;
   /** The selected constellation's id, or null. */
   constellation?: string | null;
+  /** The view's resolved theme, 0..1 rgb. Absent when a custom engine supplies none. */
+  theme?: LayerTheme3D;
+}
+
+/** The parts of the theme a 3D layer draws with. */
+export interface LayerTheme3D {
+  mode: "light" | "dark";
+  /** The canvas background. Layers that add light should stop adding when it is light. */
+  background: [number, number, number];
+  /** The theme's link colour (`theme.link`). */
+  link: [number, number, number];
 }
 
 /** A pluggable piece of the 3D scene: the background, the clusters, the links or the nodes. */

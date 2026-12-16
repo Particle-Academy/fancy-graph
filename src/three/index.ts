@@ -32,7 +32,7 @@ export {
   type PointsLayerSpec,
   type ShaderMaterialSpec,
 } from "./layers";
-export type { GraphLayer3D, GraphRenderers3D, LayerContext3D, LayerFrame3D, OrbitControlsLike, StageLike } from "./types";
+export type { GraphLayer3D, GraphRenderers3D, LayerContext3D, LayerFrame3D, LayerTheme3D, OrbitControlsLike, StageLike } from "./types";
 export {
   GRAPH_PRESETS_3D,
   cosmosPreset,
