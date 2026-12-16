@@ -10,6 +10,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-16
+
+### Added
+
+- `LayerFrame3D.theme` (optional) and the exported type `LayerTheme3D`: custom
+  3D layers receive the resolved theme (`mode`, `background`, `link`) on every
+  frame. Additive; no consumer action.
+
 ### Fixed
 
 - **3D links show on the light theme.** In `GraphView3D` on a light theme,
