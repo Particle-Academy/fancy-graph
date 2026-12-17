@@ -1,4 +1,5 @@
 import { DEFAULT_PALETTE, colorFor } from "./color";
+import { fallbackTable, resolveTable } from "./token-color";
 
 /**
  * The look every preset draws with. Light and dark ship built in; anything can
@@ -25,26 +26,44 @@ export interface GraphTheme {
   typeColors: Readonly<Record<string, string>>;
 }
 
+type ChromeKey = "background" | "link" | "label" | "labelHalo" | "focus" | "selection";
+
+/**
+ * The chrome colours as kit theme tokens (react-fancy's semantic roles), each
+ * with the graph's own default as its fallback. With no token set the theme is
+ * exactly the built-in one; a host that sets `--fancy-surface`, `--fancy-text`
+ * and friends re-themes the graph with the rest of the kit. The data palette
+ * stays literal: it encodes node types, not chrome.
+ */
+export const GRAPH_THEME_TOKENS: Readonly<Record<"light" | "dark", Readonly<Record<ChromeKey, string>>>> = Object.freeze({
+  light: Object.freeze({
+    background: "var(--fancy-surface-muted,#f8fafc)",
+    link: "var(--fancy-text-muted,#64748b)",
+    label: "var(--fancy-text,#0f172a)",
+    labelHalo: "var(--fancy-surface,#ffffff)",
+    focus: "var(--fancy-focus,#2563eb)",
+    selection: "var(--fancy-text,#0f172a)",
+  }),
+  dark: Object.freeze({
+    background: "var(--fancy-surface-muted-dark,#0b1020)",
+    link: "var(--fancy-text-muted-dark,#94a3b8)",
+    label: "var(--fancy-text-dark,#e8eef5)",
+    labelHalo: "var(--fancy-surface-dark,#000000)",
+    focus: "var(--fancy-focus-dark,#60a5fa)",
+    selection: "var(--fancy-text-dark,#f8fafc)",
+  }),
+});
+
 export const LIGHT_THEME: Readonly<GraphTheme> = Object.freeze({
   mode: "light",
-  background: "#f8fafc",
-  link: "#64748b",
-  label: "#0f172a",
-  labelHalo: "#ffffff",
-  focus: "#2563eb",
-  selection: "#0f172a",
+  ...fallbackTable(GRAPH_THEME_TOKENS.light),
   palette: ["#2563eb", "#db2777", "#059669", "#d97706", "#7c3aed", "#dc2626", "#0891b2", "#65a30d", "#ea580c", "#c026d3"],
   typeColors: Object.freeze({}),
 });
 
 export const DARK_THEME: Readonly<GraphTheme> = Object.freeze({
   mode: "dark",
-  background: "#0b1020",
-  link: "#94a3b8",
-  label: "#e8eef5",
-  labelHalo: "#000000",
-  focus: "#60a5fa",
-  selection: "#f8fafc",
+  ...fallbackTable(GRAPH_THEME_TOKENS.dark),
   palette: DEFAULT_PALETTE,
   typeColors: Object.freeze({}),
 });
@@ -76,7 +95,8 @@ export function resolveTheme(input: GraphThemeInput | undefined, el: Element | n
   const spec = typeof input === "object" && input !== null ? input : { base: input ?? "auto" };
   const base = spec.base ?? "auto";
   const dark = base === "dark" || (base === "auto" && prefersDark(el));
-  const t: GraphTheme = { ...(dark ? DARK_THEME : LIGHT_THEME) };
+  // The base, with any kit token the host sets (prop and --fancy-graph-* still win).
+  const t: GraphTheme = { ...(dark ? DARK_THEME : LIGHT_THEME), ...resolveTable(GRAPH_THEME_TOKENS[dark ? "dark" : "light"], el) };
   for (const key of ["background", "link", "label", "labelHalo", "focus", "selection"] as const) {
     if (typeof spec[key] === "string") t[key] = spec[key] as string;
   }

@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- The 2D and 3D themes follow the kit's theme tokens. Each chrome colour (background, links, labels, label halo, focus, selection) reads a react-fancy role (`--fancy-surface-muted`, `--fancy-text-muted`, `--fancy-text`, `--fancy-surface`, `--fancy-focus`, and their `-dark` twins) before the built-in value, so a host that themes the kit themes the graph too. `GRAPH_THEME_TOKENS` exports the table. Precedence is the `theme` prop, then `--fancy-graph-*`, then the kit token, then the built-in colour. With no token set nothing changes: `LIGHT_THEME` and `DARK_THEME` are byte-identical. The node-type palette stays literal.
+
 ### Security
 
 - Patch the cross-spawn development dependency tree for GHSA-ghv9-86vm-4v8m on Windows; the published package is unchanged.
