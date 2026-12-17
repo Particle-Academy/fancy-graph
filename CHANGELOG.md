@@ -16,6 +16,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Security
 
+- The kit-token spec parser (`var(--token,fallback)`) added in this unreleased cycle used one regex that backtracked catastrophically on a long run of spaces followed by another character (CodeQL js/polynomial-redos; 5,000 spaces took 78 s). It is now parsed by hand in linear time, with a test that fails against the old pattern. It never reached a release, so no consumer needs to do anything.
 - Patch the cross-spawn development dependency tree for GHSA-ghv9-86vm-4v8m on Windows; the published package is unchanged.
 
 ## [0.6.0] - 2026-12-16

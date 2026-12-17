@@ -17,18 +17,35 @@
  * hex. With no canvas (SSR, jsdom) such a value falls back rather than guessing.
  */
 
-const SPEC = /^var\(\s*(--[\w-]+)\s*,\s*([^)]+?)\s*\)$/;
+const NAME = /^--[\w-]+$/;
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
+
+/**
+ * Split `var(--name, fallback)` into its parts, or null. Parsed by hand, not by
+ * one regex: a pattern with optional whitespace on both sides of a lazy group
+ * backtracks polynomially on long runs of spaces, and a spec can come from a
+ * consumer. Every step here is linear.
+ */
+function parseSpec(spec: string): { name: string; fallback: string } | null {
+  const s = spec.trim();
+  if (!s.startsWith("var(") || !s.endsWith(")")) return null;
+  const inner = s.slice(4, -1);
+  const comma = inner.indexOf(",");
+  if (comma < 0) return null;
+  const name = inner.slice(0, comma).trim();
+  const fallback = inner.slice(comma + 1).trim();
+  if (!NAME.test(name) || !fallback || fallback.includes(")")) return null;
+  return { name, fallback };
+}
 
 /** The fallback of a `var(--token,fallback)` spec, or the value itself. */
 export function tokenFallback(spec: string): string {
-  const m = SPEC.exec(spec.trim());
-  return m ? m[2]! : spec;
+  return parseSpec(spec)?.fallback ?? spec;
 }
 
 /** The custom property a spec reads, or null for a plain colour. */
 export function tokenName(spec: string): string | null {
-  return SPEC.exec(spec.trim())?.[1] ?? null;
+  return parseSpec(spec)?.name ?? null;
 }
 
 let probe: CanvasRenderingContext2D | null | undefined;
