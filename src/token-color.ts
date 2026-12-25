@@ -14,7 +14,8 @@
  *
  * Only a value that is not a hex colour is normalised, through a 1x1 canvas,
  * because a token may hold `oklch(…)` or a named colour and the engine wants
- * hex. With no canvas (SSR, jsdom) such a value falls back rather than guessing.
+ * hex. An invalid value, or any such value with no canvas (SSR, jsdom), falls
+ * back rather than guessing.
  */
 
 const NAME = /^--[\w-]+$/;
@@ -60,9 +61,14 @@ function toHex(value: string): string | null {
     }
   }
   if (!probe) return null;
-  probe.clearRect(0, 0, 1, 1);
+  // An invalid value leaves fillStyle alone, so it shows as two different answers.
   probe.fillStyle = "#000";
   probe.fillStyle = value;
+  const first = probe.fillStyle;
+  probe.fillStyle = "#fff";
+  probe.fillStyle = value;
+  if (probe.fillStyle !== first) return null;
+  probe.clearRect(0, 0, 1, 1);
   probe.fillRect(0, 0, 1, 1);
   const [r, g, b, a] = probe.getImageData(0, 0, 1, 1).data;
   const hex = (n: number) => n.toString(16).padStart(2, "0");
