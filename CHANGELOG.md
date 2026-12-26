@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Tests: a new test lists every hex colour left in the source and why it stays fixed (the node-type palettes, a colour probe and the 3D canvas's start-up colour), and fails on a new one. The rest of the graph's colours have read the kit's `--fancy-*` tokens since 0.7.0. No runtime change; nothing to do.
+
 ## [0.7.1] - 2026-12-25
 
 ### Fixed
