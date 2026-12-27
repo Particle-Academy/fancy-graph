@@ -222,7 +222,11 @@ export function GraphView(props: GraphViewProps) {
     engineRef.current?.setLimits(limits);
   }, [limits]);
   useLayoutEffect(() => {
-    engineRef.current?.setGraph(graph, layout);
+    // The callbacks capture this graph's nodes, type palette and theme. Install
+    // them with the graph before setGraph refreshes any style; reversing the
+    // order would read old nodes (or undefined when the new graph grows).
+    engineRef.current?.setScene(graph, layout, options());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph, layout]);
   const themeKey = JSON.stringify(props.theme ?? "auto");
   useLayoutEffect(() => {

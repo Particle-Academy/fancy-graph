@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Replacing a 2D graph's data installs its node styles and layout together. Growing a graph no longer throws while reading the previous graph's nodes, and host callbacks receive the replacement graph's nodes. A changing React `key` workaround can be removed; no other consumer action is needed.
+
 ### Changed
 
 - Tests: a new test lists every hex colour left in the source and why it stays fixed (the node-type palettes, a colour probe and the 3D canvas's start-up colour), and fails on a new one. The rest of the graph's colours have read the kit's `--fancy-*` tokens since 0.7.0. No runtime change; nothing to do.

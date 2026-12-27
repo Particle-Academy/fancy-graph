@@ -113,6 +113,12 @@ export class CanvasEngine {
     this.invalidate();
   }
 
+  /** Graph, layout and their callbacks together: styling must never index the previous graph. */
+  setScene(graph: IndexedGraph, layout: GraphLayout, opts: Engine2DOptions) {
+    this.opts = opts;
+    this.setGraph(graph, layout);
+  }
+
   setOptions(opts: Engine2DOptions) {
     if (opts.clusters !== this.opts.clusters) this.clustersStale = true;
     this.opts = opts;
