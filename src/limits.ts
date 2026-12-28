@@ -18,6 +18,11 @@ export interface GraphLimits {
   labelMinPx: number;
   /** Minimum pick reach (CSS px), so tiny nodes stay clickable. */
   pickRadius: number;
+  /** Default 2D keyboard movement steps in graph units. Overridable directly on GraphView too. */
+  nodeMoveStep: number;
+  nodeMoveLargeStep: number;
+  /** Default gap in CSS px between a dragged node's edge and the viewport. */
+  nodeMoveMargin: number;
   /** Search results kept and highlighted. */
   maxSearchResults: number;
   /** Node count above which `workerLayout` moves a built-in layout off the main thread. */
@@ -80,6 +85,9 @@ export const DEFAULT_LIMITS: Readonly<GraphLimits> = Object.freeze({
   maxLabelLength: 48,
   labelMinPx: 3.5,
   pickRadius: 7,
+  nodeMoveStep: 10,
+  nodeMoveLargeStep: 50,
+  nodeMoveMargin: 24,
   maxSearchResults: 500,
   workerThreshold: 1500,
   maxSettleTicks: 600,
@@ -102,13 +110,13 @@ export const DEFAULT_LIMITS: Readonly<GraphLimits> = Object.freeze({
   zoomLabelPx: 22,
 });
 
-/** Overrides merged onto the defaults. A non-finite or non-positive override is ignored, never "unlimited". */
+/** Overrides merged onto defaults. Values must be finite and positive, except nodeMoveMargin may be zero. */
 export function resolveLimits(overrides?: Partial<GraphLimits> | null): GraphLimits {
   const out = { ...DEFAULT_LIMITS } as GraphLimits;
   if (!overrides) return out;
   for (const key of Object.keys(DEFAULT_LIMITS) as (keyof GraphLimits)[]) {
     const v = overrides[key];
-    if (typeof v === "number" && Number.isFinite(v) && v > 0) out[key] = v;
+    if (typeof v === "number" && Number.isFinite(v) && (v > 0 || (key === "nodeMoveMargin" && v === 0))) out[key] = v;
   }
   return out;
 }

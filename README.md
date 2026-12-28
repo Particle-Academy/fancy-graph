@@ -60,6 +60,80 @@ import { GraphView3D } from "@particle-academy/fancy-graph/three";
 
 Or inside a `<Stage>` you already have, with `<GraphScene3D>`.
 
+### Move nodes in 2D
+
+Movement is optional and off by default. Enable `nodesMovable` on `GraphView`,
+or pass `(node) => boolean` to choose which nodes a person or an agent may move.
+Dragging an allowed node moves it and its links; dragging the background or a
+node that is not movable pans. A press below the existing click threshold still
+selects. Mouse, touch and pen use the same pointer path.
+
+```tsx
+const [data, setData] = useState(initialData);
+
+<GraphView
+  data={data}
+  nodesMovable
+  nodeMoveStep={10}
+  nodeMoveLargeStep={50}
+  nodeMoveMargin={24}
+  onNodeMove={(id, position, meta) => {
+    // Called once at the end, never for intermediate pointer/key updates.
+    // Persist a completed move by sending a fixed position back as data.
+    setData((previous) => ({
+      ...previous,
+      nodes: previous.nodes.map((node) => node.id === id
+        ? { ...node, ...position, fixed: true }
+        : node),
+    }));
+    console.log(meta.source); // user, agent or api
+  }}
+/>;
+```
+
+With the canvas focused and a movable node selected, **Alt + arrow** moves it
+by `nodeMoveStep` graph units (default 10); **Alt + Shift + arrow** uses
+`nodeMoveLargeStep` (default 50). Repeats and simultaneously held arrows form
+one move, completed when all arrow keys, or Alt, are released. Outside that
+focus/selection/permission scope the view leaves Alt + arrows alone, including
+the browser's Back/Forward shortcuts. Ordinary arrow-key panning stays available.
+Non-positive or non-finite step options use the defaults. These defaults and the
+margin are also configurable through `limits`.
+
+`ref.current.moveNode(id, { x, y }, { source: "agent" })` uses the same
+permission and completion callback and returns `true` when accepted. The source
+defaults to `"api"`, never `"user"`. An unknown or disallowed node, non-finite
+coordinates, or values outside the renderer's Float32 range return `false`
+without a callback. Positions and callbacks use the renderer's Float32 graph
+coordinates, not screen pixels. Keyboard and handle moves are not viewport-clamped.
+
+A dragged node's whole circle stays `nodeMoveMargin` CSS px inside the frame
+(default 24, or 0 for no gap). If the circle and margin cannot fit on an axis,
+its center stays at the frame's midpoint on that axis; clipping is unavoidable
+in that case. A move never automatically fits or follows the node with the camera.
+
+**Interruption:** Escape, canvas/window blur, pointer cancellation, lost pointer
+capture, unmount, withdrawing permission, changing the keyboard selection, or
+replacing the data/layout cancel an unfinished move with no callback. Its start
+position and any previous local pin are restored; an unpinned node then resumes
+its ordinary layout. A second pointer cancels a node move and starts the existing
+pinch gesture. A camera operation or a handle move cancels an unfinished gesture
+before starting its own action. A completed move leaves a local pin that the
+layout cannot move; disabling movement alone does not erase it.
+
+**What resets local pins:** changed validated node/link values or order, or a
+different layout. Equal data copies (including new node/link arrays and changed
+object property order) preserve pins. New style/options objects do too. A fresh
+layout wrapper such as `{ init: placeNodes }` preserves pins when its methods
+are the same function objects and its other own values are equal. Distinct
+function objects cannot be proven equivalent: a new inline layout function or
+a fresh `forceLayout(...)` instance is a replacement on each render. Memoize
+those with `useCallback`/`useMemo` to preserve moves. Built-in presets survive
+equal data copies; changing their layout (for example a radial center) resets
+the pins. In-place data mutation remains unsupported. Application positions on
+replaced data win; use `fixed: true, x, y` to keep a completed move permanently.
+This API does not apply to the 3D view or move several nodes together.
+
 ## Views: ready-made presets
 
 Every view is a preset: a layout plus renderers plus defaults. Use one as it is,

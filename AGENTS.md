@@ -208,7 +208,7 @@ carries `data-fancy-graph-preset` and `data-fancy-graph-theme`.
   `hovered` / `onHoveredChange`, `focused` / `onFocusedChange` (the
   keyboard / gamepad cursor), `search` / `onSearchResults`, `camera` /
   `onCameraChange`. Each has an uncontrolled `default*` form. Change callbacks
-  receive `{ source: "user" | "agent" | "api" }`; `onActivity` gets every change.
+  receive `{ source: "user" | "agent" | "api" }`; `onActivity` reports navigation and view-control changes. Node movement has its own end-only callback below.
 - **Layout** (`layout` prop) is a function `(graph, positions, env) => void`
   that fills `positions` (3 floats per node), or a stepper
   `{ init, step, animated?, clusters?, meta? }` whose `step` runs every frame and
@@ -224,6 +224,29 @@ carries `data-fancy-graph-preset` and `data-fancy-graph-theme`.
 - **Deselect:** a click on the selected node clears it, as do a click on empty
   space, Escape, `select(null)` / `clearSelection()` on the handle, and the
   overlay's clear button. Clearing also stops the camera following that node.
+- **Optional movement, 2D only:** `nodesMovable` defaults to false; `true` or
+  `(node) => boolean` permits pointer, keyboard and handle moves. Dragging a
+  permitted node moves its links too. Alt + arrows move the selected node only
+  while the canvas is focused; Alt + Shift uses the larger step. Props
+  `nodeMoveStep` / `nodeMoveLargeStep` default to 10 / 50 graph units.
+  `nodeMoveMargin` defaults to 24 CSS px and keeps the whole dragged circle
+  inside the viewport (or centers it on an axis too small to fit). The three
+  defaults are also in `limits`. Keyboard and handle moves are not clamped.
+  `onNodeMove(id, { x, y }, { source })` fires once at completion, never during
+  a gesture. `moveNode(id, { x, y }, { source })` returns a boolean, obeys the
+  same permission, refuses unknown ids and non-finite/Float32-overflow values,
+  and defaults to source `api`. Escape cancels a move instead of deselecting.
+  Blur, pointercancel, lost capture, unmount, lost permission, a different
+  keyboard selection and data/layout replacement also cancel without a
+  callback, restoring the start position and prior local pin. A second pointer
+  cancels the move and starts pinch; camera/handle operations cancel it too.
+  Completed moves stay locally pinned without auto-fit. Equal validated data
+  values/order preserve pins, including copied arrays; new options do too.
+  A new layout wrapper is equivalent only with the same method identities and
+  equal other own values. A new function or layout-factory instance resets
+  pins, even if its source looks identical: memoize it. Built-in preset layouts
+  survive equal data copies. Changed data/layout resets all local pins; to
+  persist a move, return it as `fixed: true, x, y`. See README "Move nodes in 2D".
 - **Layers, controlled JSON:** `layers` / `defaultLayers` / `onLayersChange`
   over the preset's declared layers (`getLayers()` lists them, with labels and
   state). In: a partial map, `{ orbits: true, labels: false }`; out: the full
@@ -308,7 +331,7 @@ carries `data-fancy-graph-preset` and `data-fancy-graph-theme`.
   as a click. 3D adds `flyToCluster`, `flyToPoint`, `follow`, `getMeta`,
   `getBreadcrumbs`, `getConstellations`, `selectConstellation`, and
   `getState().constellation`.
-- **Every limit is a prop:** `limits={{ maxNodes, maxLinks, maxLabels, maxForcedLabels, maxLabelLength, labelMinPx, pickRadius, maxSearchResults, workerThreshold, maxSettleTicks, maxPixelRatio, minZoom, maxZoom, fitMaxZoom, maxDistanceFactor, minDistance, maxPlacement, maxOrbitDepth, maxPlanetsPerSystem, maxSpreadTicks, maxComets, maxCometStops, maxCometTail, maxConstellations, maxConstellationMembers, maxTextures, zoomLabelPx }}`. `DEFAULT_LIMITS` has the defaults. `fitMaxZoom` (default 2) caps only the automatic fit, so a small graph is not blown up; zooming by hand still reaches `maxZoom`.
+- **Every limit is a prop:** `limits={{ maxNodes, maxLinks, maxLabels, maxForcedLabels, maxLabelLength, labelMinPx, pickRadius, nodeMoveStep, nodeMoveLargeStep, nodeMoveMargin, maxSearchResults, workerThreshold, maxSettleTicks, maxPixelRatio, minZoom, maxZoom, fitMaxZoom, maxDistanceFactor, minDistance, maxPlacement, maxOrbitDepth, maxPlanetsPerSystem, maxSpreadTicks, maxComets, maxCometStops, maxCometTail, maxConstellations, maxConstellationMembers, maxTextures, zoomLabelPx }}`. `DEFAULT_LIMITS` has the defaults. `fitMaxZoom` (default 2) caps only the automatic fit, so a small graph is not blown up; zooming by hand still reaches `maxZoom`.
 - **Stable handles:** the root is `[data-fancy-graph]` with
   `data-fancy-graph-renderer`, `-node-count`, `-link-count` (the input's),
   `-synthetic-node-count`, `-synthetic-link-count` (a preset's own), `-selected`,

@@ -10,6 +10,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Optional 2D node movement with `nodesMovable`, an end-only `onNodeMove` callback and the permission-checked `moveNode` handle. Mouse, touch, pen and focused Alt+arrow keys share local pins, cancellation and source metadata. Configure keyboard steps and the viewport drag margin with `nodeMoveStep`, `nodeMoveLargeStep` and `nodeMoveMargin`. No consumer action unless enabling the feature; store completed positions as fixed data to persist them. Equivalent data/options preserve local moves; new layout functions count as replacements and should be memoized. The 3D view is unchanged.
+
 ## [0.7.2] - 2026-12-27
 
 ### Changed

@@ -13,6 +13,8 @@ import { DEFAULT_LAYERS, mergeLayerSpecs, type GraphLayerSpec } from "../layers"
 import { controlsDataset, controlsHandle, controlsState, isAnimatedLayout, renderControls, type GraphControlsHandle, type GraphControlsState } from "./controls";
 import { FullscreenButton, FullscreenContext } from "@particle-academy/fancy-3d/fullscreen";
 import { OVERLAY_CSS, showsOwnButton, useGraphFullscreen, useOwnFullscreen, type GraphFullscreenHandle } from "./fullscreen";
+import { equivalentGraph } from "../render2d/equivalent";
+import type { ChangeMeta } from "./model";
 
 export interface GraphViewHandleBase extends GraphControlsHandle, GraphFullscreenHandle {
   /** Select a node (or null), through the same controlled path a click takes. */
@@ -64,6 +66,8 @@ export interface GraphViewState extends GraphControlsState {
 }
 
 export interface GraphViewHandle extends GraphViewHandleBase {
+  /** Move an allowed 2D node. Refuses unknown/disabled nodes or invalid coordinates. Default source: api. */
+  moveNode(id: string, position: { x: number; y: number }, opts?: { source?: GraphActivitySource }): boolean;
   flyTo(id: string, opts?: { zoom?: number; instant?: boolean }): boolean;
   fit(ids?: string[], opts?: { instant?: boolean }): void;
   reset(): void;
@@ -73,6 +77,15 @@ export interface GraphViewHandle extends GraphViewHandleBase {
 }
 
 export interface GraphViewProps extends GraphViewBaseProps {
+  /** Allow pointer, keyboard and handle movement. Off by default. */
+  nodesMovable?: boolean | ((node: GraphNode) => boolean);
+  /** Graph units per Alt+arrow press (default 10), or Alt+Shift+arrow (default 50). */
+  nodeMoveStep?: number;
+  nodeMoveLargeStep?: number;
+  /** Minimum gap from a dragged node's edge to the visible frame, CSS px. Default 24; 0 is allowed. */
+  nodeMoveMargin?: number;
+  /** Once per completed move, never during a gesture. Escape/interruption cancels without calling it. */
+  onNodeMove?: (id: string, position: { x: number; y: number }, meta: ChangeMeta) => void;
   ref?: Ref<GraphViewHandle>;
   /**
    * A ready-made view: `"network"` (default), `"radial"`, `"hierarchy"`,
@@ -126,6 +139,13 @@ export function GraphView(props: GraphViewProps) {
   );
   const model = useGraphModel(props, { layers: layerSpecs, linkVisibility: preset.linkVisibility });
   const { graph, limits } = model;
+  // Once movement has been enabled, an equal data copy must not manufacture a
+  // new preset layout and discard a local pin. Distinct layout functions still
+  // count as replacements: their closed-over values cannot be compared safely.
+  const movementUsed = useRef(false);
+  movementUsed.current ||= !!props.nodesMovable;
+  const layoutGraph = useRef(graph);
+  if (!movementUsed.current || !equivalentGraph(layoutGraph.current, graph)) layoutGraph.current = graph;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const labelsRef = useRef<HTMLDivElement | null>(null);
@@ -142,7 +162,7 @@ export function GraphView(props: GraphViewProps) {
   const presetState = { graph, selected: model.selectedId, focused: model.focusedId };
   const layoutKey = preset.layoutKey ? preset.layoutKey(presetState) : "";
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  const presetLayout = useMemo(() => preset.layout(presetState), [preset, layoutKey, graph]);
+  const presetLayout = useMemo(() => preset.layout(presetState), [preset, layoutKey, layoutGraph.current]);
   const layout = props.layout ?? presetLayout;
   const animated = isAnimatedLayout(layout);
   const animatedRef = useRef(animated);
@@ -158,6 +178,7 @@ export function GraphView(props: GraphViewProps) {
       rootRef.current.dataset.fancyGraphTheme = theme.mode;
     }
     const typeColorOf = typeColorsFor(theme, m.graph.nodes, themeEl);
+    const movable = p.nodesMovable;
     return {
       renderers: { ...(pr.renderers ?? {}), ...(p.renderers ?? {}) },
       clusters: p.clusters ?? pr.clusters,
@@ -174,6 +195,10 @@ export function GraphView(props: GraphViewProps) {
       linkColor: p.linkColor ?? theme.link,
       focusColor: theme.focus,
       paused: m.paused,
+      movable: typeof movable === "function" ? (i) => movable(m.graph.nodes[i]) : movable,
+      nodeMoveStep: p.nodeMoveStep,
+      nodeMoveLargeStep: p.nodeMoveLargeStep,
+      nodeMoveMargin: p.nodeMoveMargin,
     };
   };
 
@@ -204,6 +229,11 @@ export function GraphView(props: GraphViewProps) {
           const m = latest.current.model;
           if (m.selectedId !== null) m.select(null, { source: "user" });
         },
+        onNodeMove: (id, position, source) => {
+          const { props: p, model: m } = latest.current;
+          const node = m.graph.nodes[m.graph.index.get(id) ?? -1];
+          p.onNodeMove?.(id, position, { source, ...(node?.synthetic ? { synthetic: true as const } : {}) });
+        },
       },
       latest.current.model.reducedMotion,
     );
@@ -232,14 +262,14 @@ export function GraphView(props: GraphViewProps) {
   useLayoutEffect(() => {
     engineRef.current?.setOptions(options());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preset, themeKey, props.renderers, props.clusters, props.clusterLabel, props.nodeColor, props.nodeSize, model.labelOf, model.linkVisibility, model.layers, props.background, props.linkColor, model.paused]);
+  }, [preset, themeKey, props.renderers, props.clusters, props.clusterLabel, props.nodeColor, props.nodeSize, model.labelOf, model.linkVisibility, model.layers, props.background, props.linkColor, model.paused, props.nodesMovable, props.nodeMoveStep, props.nodeMoveLargeStep, props.nodeMoveMargin]);
   useLayoutEffect(() => {
     engineRef.current?.setInteraction(model.selectedIndex, model.hoveredIndex, model.matches, model.focusedIndex, !!props.neighborhood);
   }, [model.selectedIndex, model.hoveredIndex, model.matches, model.focusedIndex, props.neighborhood]);
   const followFocused = props.followFocused ?? true;
   useLayoutEffect(() => {
     if (followFocused && model.focusedIndex >= 0) engineRef.current?.setFocus(model.focusedIndex);
-  }, [followFocused, model.focusedIndex, graph]);
+  }, [followFocused, model.focusedIndex, layoutGraph.current]);
   const cycle = useRef(freshCycle());
   const pendingFocus = useRef<PendingFocus | null>(null);
   useLayoutEffect(() => {
@@ -282,6 +312,7 @@ export function GraphView(props: GraphViewProps) {
       const index = (id: string) => m().graph.index.get(id) ?? -1;
       return {
         ...controlsHandle(m),
+        moveNode: (id, position, opts) => e()?.moveNode(id, position, opts?.source ?? "api") ?? false,
         setFullscreen: (on, opts) => fsRef.current.set(on, opts?.source ?? "api"),
         neighbors: (id) => (m().graph.index.has(id) ? neighborLinks(m().graph, index(id)) : []),
         positionOf: (id) => e()?.positionOf(index(id)) ?? null,
