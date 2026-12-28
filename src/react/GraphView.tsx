@@ -148,8 +148,9 @@ export function GraphView(props: GraphViewProps) {
   const layoutGraph = useRef(graph);
   // Compare against the engine's latest committed graph, not this stable
   // layout anchor: removing fixed after a confirmation must still replace it.
-  const retainGraph = engineRef.current ? engineRef.current.canRetainGraph(graph) : equivalentGraph(layoutGraph.current, graph);
-  if (!movementUsed.current || !retainGraph) layoutGraph.current = graph;
+  // Never compared while movement is unused, so a view without it does no extra work.
+  const retainGraph = () => (engineRef.current ? engineRef.current.canRetainGraph(graph) : equivalentGraph(layoutGraph.current, graph));
+  if (!movementUsed.current || !retainGraph()) layoutGraph.current = graph;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const labelsRef = useRef<HTMLDivElement | null>(null);
