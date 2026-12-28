@@ -10,6 +10,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-27
+
 ### Fixed
 
 - **A graph follows the page's theme when it changes after the first draw,** in 2D and 3D.
