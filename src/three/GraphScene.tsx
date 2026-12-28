@@ -11,6 +11,7 @@ import type { GraphLayout } from "../layout/contract";
 import { applyThemeVars, resolveTheme, typeColorsFor } from "../theme";
 import { resolvePreset3D, type GraphPreset3D, type GraphPreset3DId } from "./presets/presets3d";
 import type { GraphViewHandleBase, GraphViewState } from "../react/GraphView";
+import { useThemeRevision } from "../react/theme-watch";
 import { useGraphModel, type ChangeMeta, type GraphViewBaseProps } from "../react/model";
 import type { CosmosLenses } from "./presets/cosmos-layout";
 import { neighborLinks } from "../interaction";
@@ -145,10 +146,13 @@ export function GraphSceneOnStage(props: GraphSceneOnStageProps) {
   const animatedRef = useRef(animated);
   animatedRef.current = animated;
   const themeKey = JSON.stringify(props.theme ?? "auto");
+  // Around GraphView3D's root, or, on a host's own Stage, from the canvas up.
+  const themeElement = () => stage.canvas.closest("[data-fancy-graph]")?.parentElement ?? stage.canvas;
+  const themeRevision = useThemeRevision(props.theme, model.graph.nodes, themeElement, stage);
 
   const options = (): Engine3DOptions => {
     const { props: p, model: m, preset: pr } = latest.current;
-    const themeEl = stage.canvas.closest("[data-fancy-graph]")?.parentElement ?? null;
+    const themeEl = themeElement();
     const theme = resolveTheme(p.theme, themeEl);
     applyThemeVars(stage.overlayRoot as HTMLElement, theme);
     if (p.applyThemeBackground ?? p.theme !== undefined) {
@@ -258,7 +262,7 @@ export function GraphSceneOnStage(props: GraphSceneOnStageProps) {
   useLayoutEffect(() => {
     engineRef.current?.setOptions(options());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preset, themeKey, props.clusters, props.clusterLabel, props.nodeColor, props.nodeSize, model.labelOf, model.linkVisibility, model.layers, model.paused, props.homeYaw, props.homePitch, props.applyThemeBackground, stage]);
+  }, [preset, themeKey, themeRevision, props.clusters, props.clusterLabel, props.nodeColor, props.nodeSize, model.labelOf, model.linkVisibility, model.layers, model.paused, props.homeYaw, props.homePitch, props.applyThemeBackground, stage]);
   useLayoutEffect(() => {
     engineRef.current?.setInteraction(model.selectedIndex, model.hoveredIndex, model.matches, model.focusedIndex, !!props.neighborhood);
   }, [model.selectedIndex, model.hoveredIndex, model.matches, model.focusedIndex, props.neighborhood, stage]);

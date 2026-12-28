@@ -15,6 +15,7 @@ import { FullscreenButton, FullscreenContext } from "@particle-academy/fancy-3d/
 import { OVERLAY_CSS, showsOwnButton, useGraphFullscreen, useOwnFullscreen, type GraphFullscreenHandle } from "./fullscreen";
 import { equivalentGraph } from "../render2d/equivalent";
 import type { ChangeMeta } from "./model";
+import { useThemeRevision } from "./theme-watch";
 
 export interface GraphViewHandleBase extends GraphControlsHandle, GraphFullscreenHandle {
   /** Select a node (or null), through the same controlled path a click takes. */
@@ -270,10 +271,11 @@ export function GraphView(props: GraphViewProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [graph, layout]);
   const themeKey = JSON.stringify(props.theme ?? "auto");
+  const themeRevision = useThemeRevision(props.theme, model.graph.nodes, () => rootRef.current?.parentElement ?? null);
   useLayoutEffect(() => {
     engineRef.current?.setOptions(options());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [preset, themeKey, props.renderers, props.clusters, props.clusterLabel, props.nodeColor, props.nodeSize, model.labelOf, model.linkVisibility, model.layers, props.background, props.linkColor, model.paused, props.nodesMovable, props.nodeMoveStep, props.nodeMoveLargeStep, props.nodeMoveMargin]);
+  }, [preset, themeKey, themeRevision, props.renderers, props.clusters, props.clusterLabel, props.nodeColor, props.nodeSize, model.labelOf, model.linkVisibility, model.layers, props.background, props.linkColor, model.paused, props.nodesMovable, props.nodeMoveStep, props.nodeMoveLargeStep, props.nodeMoveMargin]);
   useLayoutEffect(() => {
     engineRef.current?.setInteraction(model.selectedIndex, model.hoveredIndex, model.matches, model.focusedIndex, !!props.neighborhood);
   }, [model.selectedIndex, model.hoveredIndex, model.matches, model.focusedIndex, props.neighborhood]);

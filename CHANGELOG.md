@@ -10,6 +10,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A graph follows the page's theme when it changes after the first draw,** in 2D and 3D.
+  Before, `theme="auto"` was settled once, so names and links kept the old colours until
+  something else redrew them. The views now follow a class, `style`, `data-theme` or
+  `data-fancy-theme` change on any ancestor, a stylesheet that is added or loaded, and the
+  system's colour preference. The layout, camera and selection stay as they are. Nothing to
+  do; you can remove a `theme={resolved}` workaround.
+- `GraphScene` on your own `<Stage>` now reads `theme="auto"` and the CSS variables from the
+  canvas's ancestors, as documented. Before, it saw only the system's preference. **If your
+  page's theme differs from the system's, its names and links change colour;** pass `theme`
+  to choose one yourself.
+
 ## [0.8.0] - 2026-12-27
 
 ### Added

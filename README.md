@@ -377,6 +377,9 @@ per-type colours:
 <GraphView data={data} theme={{ base: "dark", typeColors: { person: "#f472b6", place: "#34d399" } }} />
 ```
 
+A view follows the page: when that ancestor, a CSS variable or the system
+preference changes, it redraws its colours and keeps its layout and camera.
+
 Every colour also reads a CSS variable, so your kit's tokens can drive it:
 `--fancy-graph-background`, `--fancy-graph-link`, `--fancy-graph-label`,
 `--fancy-graph-label-halo`, `--fancy-focus`, and `--fancy-graph-type-<type>` for

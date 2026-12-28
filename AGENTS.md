@@ -193,7 +193,7 @@ in the layout's `meta.placementIssues`; it never throws. Members disagreeing on
 ## Theme
 
 `theme="light" | "dark" | "auto"` (default auto: `.dark` / `[data-theme=dark]`
-ancestor, else the system), or `{ base, typeColors, palette, background, link,
+ancestor, else the system; followed live, so no `theme` wiring to a toggle), or `{ base, typeColors, palette, background, link,
 label, labelHalo, focus, selection }`. CSS variables override the base:
 `--fancy-graph-background`, `--fancy-graph-link`, `--fancy-graph-label`,
 `--fancy-graph-label-halo`, `--fancy-focus`, `--fancy-graph-type-<type>`. Node
