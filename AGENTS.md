@@ -208,7 +208,7 @@ carries `data-fancy-graph-preset` and `data-fancy-graph-theme`.
   `hovered` / `onHoveredChange`, `focused` / `onFocusedChange` (the
   keyboard / gamepad cursor), `search` / `onSearchResults`, `camera` /
   `onCameraChange`. Each has an uncontrolled `default*` form. Change callbacks
-  receive `{ source: "user" | "agent" | "api" }`; `onActivity` reports navigation and view-control changes. Node movement has its own end-only callback below.
+  receive `{ source: "user" | "agent" | "api" }`; `onActivity` gets every change.
 - **Layout** (`layout` prop) is a function `(graph, positions, env) => void`
   that fills `positions` (3 floats per node), or a stepper
   `{ init, step, animated?, clusters?, meta? }` whose `step` runs every frame and
@@ -233,7 +233,10 @@ carries `data-fancy-graph-preset` and `data-fancy-graph-theme`.
   inside the viewport (or centers it on an axis too small to fit). The three
   defaults are also in `limits`. Keyboard and handle moves are not clamped.
   `onNodeMove(id, { x, y }, { source })` fires once at completion, never during
-  a gesture. `moveNode(id, { x, y }, { source })` returns a boolean, obeys the
+  a gesture. `onActivity` emits `type: "move"` with the id, source, timestamp
+  and synthetic marker once beside it, even if `onNodeMove` is absent; never
+  for cancelled/refused moves or when movement is disabled.
+  `moveNode(id, { x, y }, { source })` returns a boolean, obeys the
   same permission, refuses unknown ids and non-finite/Float32-overflow values,
   and defaults to source `api`. Escape cancels a move instead of deselecting.
   Blur, pointercancel, lost capture, unmount, lost permission, a different
@@ -245,8 +248,13 @@ carries `data-fancy-graph-preset` and `data-fancy-graph-theme`.
   A new layout wrapper is equivalent only with the same method identities and
   equal other own values. A new function or layout-factory instance resets
   pins, even if its source looks identical: memoize it. Built-in preset layouts
-  survive equal data copies. Changed data/layout resets all local pins; to
-  persist a move, return it as `fixed: true, x, y`. See README "Move nodes in 2D".
+  survive equal data copies. Returning only `fixed: true, x, y` on locally
+  pinned nodes, with coordinates equal after `Math.fround`, confirms them
+  without restarting the runner, moving the other nodes/camera, clearing other
+  pins or cancelling another drag. Several confirmations can share one render.
+  Confirmed pins stay enforced through ticks and equal copies. Removing fixed,
+  rounding to a different Float32 position, any other data change or replacing
+  the layout resets local pins; the app's data wins. See README "Move nodes in 2D".
 - **Layers, controlled JSON:** `layers` / `defaultLayers` / `onLayersChange`
   over the preset's declared layers (`getLayers()` lists them, with labels and
   state). In: a partial map, `{ orbits: true, labels: false }`; out: the full

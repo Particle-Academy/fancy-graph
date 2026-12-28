@@ -13,6 +13,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Optional 2D node movement with `nodesMovable`, an end-only `onNodeMove` callback and the permission-checked `moveNode` handle. Mouse, touch, pen and focused Alt+arrow keys share local pins, cancellation and source metadata. Configure keyboard steps and the viewport drag margin with `nodeMoveStep`, `nodeMoveLargeStep` and `nodeMoveMargin`. No consumer action unless enabling the feature; store completed positions as fixed data to persist them. Equivalent data/options preserve local moves; new layout functions count as replacements and should be memoized. The 3D view is unchanged.
+- Storing a local move as matching `fixed: true, x, y` confirms it without restarting the layout or disturbing other positions, pins, active moves or the camera. Coordinates are compared after `Math.fround`; a different rounded position, removing `fixed` or changing another field still replaces the graph.
+- `onActivity` reports each completed permitted 2D move once as `type: "move"`, with the node id, source and synthetic marker. It is sent only when `nodesMovable` allows a move, never during or after cancellation. An exhaustive switch over `GraphActivity.type` needs one more case.
 
 ## [0.7.2] - 2026-12-27
 

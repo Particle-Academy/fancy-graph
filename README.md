@@ -107,6 +107,12 @@ coordinates, or values outside the renderer's Float32 range return `false`
 without a callback. Positions and callbacks use the renderer's Float32 graph
 coordinates, not screen pixels. Keyboard and handle moves are not viewport-clamped.
 
+`onActivity` also receives `{ type: "move", id, source, at }` once per completed
+move, with `synthetic: true` for a synthetic node. It is sent beside
+`onNodeMove`, even if that callback is absent, and never for intermediate,
+cancelled or refused moves. It is emitted only when `nodesMovable` permits a
+move; exhaustive switches over `GraphActivity.type` need this new case.
+
 A dragged node's whole circle stays `nodeMoveMargin` CSS px inside the frame
 (default 24, or 0 for no gap). If the circle and margin cannot fit on an axis,
 its center stays at the frame's midpoint on that axis; clipping is unavoidable
@@ -121,8 +127,22 @@ pinch gesture. A camera operation or a handle move cancels an unfinished gesture
 before starting its own action. A completed move leaves a local pin that the
 layout cannot move; disabling movement alone does not erase it.
 
-**What resets local pins:** changed validated node/link values or order, or a
-different layout. Equal data copies (including new node/link arrays and changed
+**Storing is a confirmation:** the example above echoes `fixed: true, x, y`
+on a locally pinned node. If those are the only changed fields and both
+coordinates equal its local pin after `Math.fround`, the running layout,
+positions of other nodes, other local pins, any active drag and the camera
+stay as they are. Several nodes may be confirmed together, or one confirmed
+while another is being dragged. Confirmed pins remain enforced before and
+after each layout tick, including layouts that read `fixed` only during init;
+later equal data copies keep them. Layout methods are not re-initialized.
+
+If an app rounds a position to a different Float32 coordinate, it is a new
+application position, not a confirmation: the ordinary replacement rules apply.
+Storing a shorter decimal that becomes the same Float32 value is a confirmation.
+Removing `fixed` from a confirmed node is a real replacement too.
+
+**What resets local pins:** any other changed validated node/link values or
+order, or a different layout. Equal data copies (including new node/link arrays and changed
 object property order) preserve pins. New style/options objects do too. A fresh
 layout wrapper such as `{ init: placeNodes }` preserves pins when its methods
 are the same function objects and its other own values are equal. Distinct

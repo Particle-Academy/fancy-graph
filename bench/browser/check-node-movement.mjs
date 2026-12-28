@@ -39,6 +39,7 @@ try {
   await page.waitForFunction(() => !!window.nodeMovement);
   const read = () => page.evaluate(() => window.nodeMovement.read());
   const reset = (movable = true, extra = {}) => page.evaluate(([m, e]) => window.nodeMovement.reset(m, e), [movable, extra]);
+  const moveActivity = (state) => state.activity.filter((event) => event.type === "move");
   const start = async () => { const s = await read(); await page.mouse.move(s.screen.x, s.screen.y); await page.mouse.down(); return s; };
   phase = "mouse"; await reset();
   let before = await start();
@@ -46,10 +47,12 @@ try {
   let current = await read();
   check("live graph units", near(current.position[0], -40) && near(current.position[1], 20));
   check("no callback during drag", current.moves.length === 0);
+  check("no activity during drag", moveActivity(current).length === 0);
   check("camera unchanged", JSON.stringify(current.camera) === JSON.stringify(before.camera));
   check("real red pixel at moved position", current.pixel[0] > 240 && current.pixel[1] < 10);
   await page.mouse.up(); current = await read();
   check("one completion callback", current.moves.length === 1 && current.moves[0].id === "a" && current.moves[0].meta.source === "user");
+  check("one completion activity", moveActivity(current).length === 1 && moveActivity(current)[0].id === "a" && moveActivity(current)[0].source === "user");
   result.samples.push({ phase, ...current });
   await page.screenshot({ path: resolve(output, "mouse-moved.png") });
 
@@ -58,6 +61,7 @@ try {
   await page.keyboard.press("Escape"); await page.mouse.up(); current = await read();
   check("prior pin restored", JSON.stringify(current.position) === JSON.stringify(before.position));
   check("cancel has no callback", current.moves.length === before.moves.length);
+  check("cancel has no activity", moveActivity(current).length === moveActivity(before).length);
 
   phase = "capture loss"; before = await start();
   await page.mouse.move(before.screen.x + 45, before.screen.y + 15);
@@ -91,6 +95,7 @@ try {
   check("keyboard live step", near(current.position[0], before.position[0] + 6) && current.moves.length === 0);
   await page.keyboard.up("ArrowRight"); await page.keyboard.down("Shift"); await page.keyboard.press("ArrowDown"); await page.keyboard.up("Shift"); await page.keyboard.up("Alt"); current = await read();
   check("large step and completed gestures", near(current.position[1], 30) && current.moves.length === 2);
+  check("one activity per keyboard gesture", moveActivity(current).length === 2 && moveActivity(current).every((event) => event.source === "user"));
   before = current; await page.keyboard.down("Alt"); await page.keyboard.down("ArrowLeft"); await page.keyboard.press("Escape"); await page.keyboard.up("ArrowLeft"); await page.keyboard.up("Alt"); current = await read();
   check("keyboard Escape", JSON.stringify(current.position) === JSON.stringify(before.position) && current.moves.length === before.moves.length);
   await page.keyboard.down("Alt"); await page.keyboard.down("ArrowLeft"); await page.locator("#outside").focus(); await page.keyboard.up("ArrowLeft"); await page.keyboard.up("Alt"); current = await read();
@@ -140,6 +145,20 @@ try {
   check("equivalent copies preserve move", JSON.stringify(current.position) === JSON.stringify(before.position));
   check("equivalent copies preserve layout and camera", current.layouts === before.layouts && JSON.stringify(current.camera) === JSON.stringify(before.camera));
   check("handle source preserved", current.moves.at(-1).meta.source === "agent");
+
+  phase = "README store callback";
+  await page.evaluate(() => window.nodeMovement.withStorage());
+  before = await start();
+  await page.mouse.move(before.screen.x + 45, before.screen.y + 30);
+  const during = await read();
+  await page.mouse.up(); current = await read();
+  result.samples.push({ phase, before, during, after: current });
+  check("storing the move retains the runner", current.sceneBuilds === before.sceneBuilds);
+  check("storing leaves other nodes in place", JSON.stringify(current.bPosition) === JSON.stringify(before.bPosition));
+  check("storing does not re-follow focus", JSON.stringify(current.camera) === JSON.stringify(before.camera));
+  check("stored node stays at the drop", JSON.stringify(current.position) === JSON.stringify(during.position) && current.moves.length === 1);
+  check("storing does not duplicate move activity", moveActivity(current).length === 1);
+  await page.screenshot({ path: resolve(output, "stored-move.png") });
 
   phase = "data removal"; before = await start(); await page.mouse.move(before.screen.x + 15, before.screen.y + 15);
   await page.evaluate(() => window.nodeMovement.remove()); await page.mouse.up(); current = await read();

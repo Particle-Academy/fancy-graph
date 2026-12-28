@@ -144,12 +144,15 @@ export function GraphView(props: GraphViewProps) {
   // count as replacements: their closed-over values cannot be compared safely.
   const movementUsed = useRef(false);
   movementUsed.current ||= !!props.nodesMovable;
+  const engineRef = useRef<CanvasEngine | null>(null);
   const layoutGraph = useRef(graph);
-  if (!movementUsed.current || !equivalentGraph(layoutGraph.current, graph)) layoutGraph.current = graph;
+  // Compare against the engine's latest committed graph, not this stable
+  // layout anchor: removing fixed after a confirmation must still replace it.
+  const retainGraph = engineRef.current ? engineRef.current.canRetainGraph(graph) : equivalentGraph(layoutGraph.current, graph);
+  if (!movementUsed.current || !retainGraph) layoutGraph.current = graph;
   const rootRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const labelsRef = useRef<HTMLDivElement | null>(null);
-  const engineRef = useRef<CanvasEngine | null>(null);
   const latest = useRef({ props, model, preset });
   latest.current = { props, model, preset };
   // Full screen takes the root: canvas, labels, controls overlay and the host's overlay.
@@ -160,7 +163,11 @@ export function GraphView(props: GraphViewProps) {
 
   // The preset's layout, rebuilt only when its key changes (the radial view's centre).
   const presetState = { graph, selected: model.selectedId, focused: model.focusedId };
-  const layoutKey = preset.layoutKey ? preset.layoutKey(presetState) : "";
+  // A key derived from fixed/x/y must not turn a confirmation back into a
+  // replacement. Real data changes and selection/focus changes still evaluate
+  // it against the latest graph, as does changing the preset itself.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const layoutKey = useMemo(() => preset.layoutKey ? preset.layoutKey(presetState) : "", [preset, model.selectedId, model.focusedId, layoutGraph.current]);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const presetLayout = useMemo(() => preset.layout(presetState), [preset, layoutKey, layoutGraph.current]);
   const layout = props.layout ?? presetLayout;
@@ -232,6 +239,9 @@ export function GraphView(props: GraphViewProps) {
         onNodeMove: (id, position, source) => {
           const { props: p, model: m } = latest.current;
           const node = m.graph.nodes[m.graph.index.get(id) ?? -1];
+          // Record completion before a host callback can store or remove the
+          // node synchronously, preserving the completed move's identity.
+          m.emit("move", id, source);
           p.onNodeMove?.(id, position, { source, ...(node?.synthetic ? { synthetic: true as const } : {}) });
         },
       },

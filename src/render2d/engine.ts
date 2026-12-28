@@ -8,7 +8,7 @@ import { createLayoutRunner, type GraphLayout, type LayoutRunner } from "../layo
 import { truncateLabel, type GraphLimits } from "../limits";
 import type { GraphActivitySource, GraphCluster, IndexedGraph } from "../types";
 import type { GraphRenderers2D } from "./types";
-import { equivalent, equivalentGraph } from "./equivalent";
+import { equivalent, confirmsGraphPins } from "./equivalent";
 
 export type ClusterSource = "group" | GraphCluster[] | ((graph: IndexedGraph, positions: Float32Array) => GraphCluster[]);
 
@@ -141,7 +141,7 @@ export class CanvasEngine {
 
   /** Graph, layout and their callbacks together: styling must never index the previous graph. */
   setScene(graph: IndexedGraph, layout: GraphLayout, opts: Engine2DOptions) {
-    if (this.graph && (opts.movable || this.opts.movable || this.pins.size) && equivalentGraph(this.graph, graph) && equivalent(this.layout, layout)) {
+    if ((opts.movable || this.opts.movable || this.pins.size) && this.canRetainGraph(graph) && equivalent(this.layout, layout)) {
       this.graph = graph;
       this.layout = layout;
       this.setOptions(opts);
@@ -149,6 +149,13 @@ export class CanvasEngine {
     }
     this.opts = opts;
     this.setGraph(graph, layout);
+  }
+
+  /** Shared with the React layout/focus identity decision. Confirmations keep
+   * every pin, including another node's active drag. applyPins surrounds each
+   * tick, so a runner whose init cached fixed flags cannot overwrite them. */
+  canRetainGraph(graph: IndexedGraph): boolean {
+    return this.graph !== null && confirmsGraphPins(this.graph, graph, this.pins);
   }
 
   setOptions(opts: Engine2DOptions) {

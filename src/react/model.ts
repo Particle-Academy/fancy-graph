@@ -185,7 +185,7 @@ export function useGraphModel(props: GraphViewBaseProps, view: GraphModelView = 
   const matchIds = useMemo(() => matchIdx.map((i) => graph.nodes[i].id), [matchIdx, graph]);
   const counts = useMemo(() => countGraph(graph), [graph]);
 
-  // A select / hover / focus on a synthetic centre is allowed (a person can step to a galaxy core), and marked.
+  // Select / hover / focus / move activity on a synthetic node is marked.
   const graphRef = useRef(graph);
   graphRef.current = graph;
   const isSynthetic = useCallback((id: string | null | undefined) => {
@@ -201,7 +201,7 @@ export function useGraphModel(props: GraphViewBaseProps, view: GraphModelView = 
   const emit = useCallback(
     (type: GraphActivity["type"], id: string | null | undefined, source: GraphActivitySource) => {
       const event: GraphActivity = { type, id: id ?? null, source, at: Date.now() };
-      if ((type === "select" || type === "hover" || type === "focus") && isSynthetic(id)) event.synthetic = true;
+      if ((type === "select" || type === "hover" || type === "focus" || type === "move") && isSynthetic(id)) event.synthetic = true;
       onActivity.current?.(event);
     },
     [isSynthetic],

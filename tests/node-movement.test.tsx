@@ -4,8 +4,10 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GraphView, type GraphViewHandle, type GraphViewProps } from "../src/react/GraphView";
 import type { ChangeMeta } from "../src/react/model";
-import type { GraphData, GraphNode, IndexedGraph } from "../src/types";
+import type { GraphActivity, GraphData, GraphNode, IndexedGraph } from "../src/types";
 import type { GraphLayout } from "../src/layout/contract";
+import { CanvasEngine } from "../src/render2d/engine";
+import { resolvePreset2D, type GraphPreset2D } from "../src/presets/presets2d";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 type MoveProps = GraphViewProps & { nodesMovable?: boolean | ((node: GraphNode) => boolean); nodeMoveStep?: number; nodeMoveLargeStep?: number; nodeMoveMargin?: number; onNodeMove?: (id: string, pos: { x: number; y: number }, meta: ChangeMeta) => void };
@@ -22,6 +24,160 @@ beforeEach(() => {
   container = document.createElement("div");
   document.body.append(container);
   root = createRoot(container);
+});
+
+describe("application confirmations of a local move", () => {
+  const stored = (input: GraphData, positions: Record<string, { x: number; y: number }>): GraphData => ({
+    ...input, nodes: input.nodes.map((n) => positions[n.id] ? { ...n, ...positions[n.id], fixed: true } : n),
+  });
+
+  it("keeps a non-settled runner, other positions and the focused camera through the README callback", () => {
+    const init = vi.fn(line), dispose = vi.fn();
+    const layout = { init, step(p: Float32Array) { p[3] += 2; return true; }, dispose };
+    let current = structuredClone(data);
+    let v: ReturnType<typeof mount>;
+    const props: Partial<MoveProps> = { nodesMovable: true, layout, reducedMotion: false, focused: "b", followFocused: true,
+      onNodeMove(id, pos) { current = stored(current, { [id]: pos }); v.render({ ...props, data: current }); },
+    };
+    v = mount(props);
+    const other = v.h().positionOf("b")!, camera = v.h().getCamera();
+    act(() => { v.h().moveNode("a", { x: 20, y: 30 }); });
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(dispose).not.toHaveBeenCalled();
+    expect(v.h().positionOf("b")).toEqual(other);
+    v.frame();
+    expect(v.h().positionOf("a")).toEqual([20, 30, 0]);
+    expect(v.h().positionOf("b")).toEqual([other[0] + 2, other[1], other[2]]);
+    expect(v.h().getCamera()).toEqual(camera);
+    v.render({ ...props, data: structuredClone(current) }); v.frame();
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(v.h().positionOf("a")).toEqual([20, 30, 0]);
+    expect(v.h().getCamera()).toEqual(camera);
+  });
+
+  it("retains the default preset layout identity when the app stores a completed move", () => {
+    const builds = vi.spyOn(CanvasEngine.prototype, "setGraph");
+    const props = { nodesMovable: true, layout: undefined, reducedMotion: false, focused: "b", followFocused: true };
+    const v = mount(props);
+    act(() => { v.h().moveNode("a", { x: 20, y: 30 }); });
+    const other = v.h().positionOf("b"), camera = v.h().getCamera();
+    v.render({ ...props, data: stored(data, { a: { x: 20, y: 30 } }) });
+    expect(builds).toHaveBeenCalledTimes(1);
+    expect(v.h().positionOf("b")).toEqual(other);
+    expect(v.h().getCamera()).toEqual(camera);
+    for (let i = 0; i < 20; i++) v.frame();
+    expect(v.h().positionOf("a")).toEqual([20, 30, 0]);
+    expect(v.h().getCamera()).toEqual(camera);
+  });
+
+  it("confirms two moves together without clearing a third local pin, then accepts equal copies", () => {
+    const input: GraphData = { ...data, nodes: [...data.nodes, { id: "c" }] };
+    const init = vi.fn(line), layout = { init, step: () => true };
+    const props = { nodesMovable: true, data: input, layout, reducedMotion: false };
+    const v = mount(props);
+    act(() => {
+      v.h().moveNode("a", { x: 12.1, y: 22.2 });
+      v.h().moveNode("b", { x: 33, y: 44 });
+      v.h().moveNode("c", { x: 55, y: 66 });
+    });
+    const next = stored(input, { a: { x: 12.1, y: 22.2 }, b: { x: 33, y: 44 } });
+    v.render({ ...props, data: next });
+    v.render({ ...props, data: structuredClone(next) }); v.frame();
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(v.h().positionOf("a")).toEqual([Math.fround(12.1), Math.fround(22.2), 0]);
+    expect(v.h().positionOf("b")).toEqual([33, 44, 0]);
+    expect(v.h().positionOf("c")).toEqual([55, 66, 0]);
+  });
+
+  it("keeps a graph-dependent preset key stable for confirmations, but not real replacements", () => {
+    const factory = vi.fn(() => ({ init: line }));
+    const preset: GraphPreset2D = { ...resolvePreset2D("network"), layout: factory,
+      layoutKey: ({ graph }) => graph.nodes.filter((n) => n.fixed).length.toString(),
+    };
+    const props = { nodesMovable: true, preset, layout: undefined };
+    const v = mount(props);
+    act(() => { v.h().moveNode("a", { x: 20, y: 30 }); });
+    v.render({ ...props, data: stored(data, { a: { x: 20, y: 30 } }) });
+    expect(factory).toHaveBeenCalledTimes(1);
+    v.render({ ...props, data: stored(data, { a: { x: 21, y: 30 } }) });
+    expect(factory).toHaveBeenCalledTimes(2);
+    expect(v.h().positionOf("a")).toEqual([21, 30, 0]);
+  });
+
+  it("can confirm the first move while a second node is being dragged", () => {
+    const moved = vi.fn(), init = vi.fn(line), layout = { init };
+    const props = { nodesMovable: true, layout, onNodeMove: moved };
+    const v = mount(props);
+    act(() => { v.h().moveNode("a", { x: 20, y: 30 }); }); v.frame(); moved.mockClear();
+    const b = v.h().screenPosition("b")!, camera = v.h().getCamera();
+    v.pointer("pointerdown", b.x, b.y); v.pointer("pointermove", b.x + 20, b.y + 10);
+    const pending = v.h().positionOf("b");
+    v.render({ ...props, data: stored(data, { a: { x: 20, y: 30 } }) });
+    expect(init).toHaveBeenCalledTimes(1);
+    expect(v.h().positionOf("b")).toEqual(pending);
+    expect(moved).not.toHaveBeenCalled();
+    v.pointer("pointerup", b.x + 20, b.y + 10);
+    expect(moved).toHaveBeenCalledExactlyOnceWith("b", { x: 70, y: 5 }, { source: "user" });
+    expect(v.h().positionOf("a")).toEqual([20, 30, 0]);
+    expect(v.h().getCamera()).toEqual(camera);
+  });
+
+  it("treats removing fixed from a confirmed node as a real replacement", () => {
+    const init = vi.fn(line), layout = { init };
+    const v = mount({ nodesMovable: true, layout });
+    act(() => { v.h().moveNode("a", { x: 20, y: 30 }); v.h().moveNode("b", { x: 40, y: 50 }); });
+    const confirmed = stored(data, { a: { x: 20, y: 30 } });
+    v.render({ nodesMovable: true, layout, data: confirmed });
+    const next = structuredClone(confirmed); delete next.nodes[0].fixed;
+    v.render({ nodesMovable: true, layout, data: next });
+    expect(init).toHaveBeenCalledTimes(2);
+    expect(v.h().positionOf("a")).toEqual([-60, 0, 0]);
+    expect(v.h().positionOf("b")).toEqual([60, 0, 0]);
+  });
+
+  it.each(["rounded coordinate", "another field", "no local pin"])("keeps %s as an ordinary replacement", (change) => {
+    const init = vi.fn(line), layout = { init };
+    const v = mount({ nodesMovable: true, layout });
+    if (change !== "no local pin") act(() => { v.h().moveNode("a", { x: 12.345, y: 30 }); });
+    const next = stored(data, { a: { x: change === "rounded coordinate" ? 12.35 : Math.fround(12.345), y: 30 } });
+    if (change === "another field") next.nodes[0].label = "Changed";
+    v.render({ nodesMovable: true, layout, data: next });
+    expect(init).toHaveBeenCalledTimes(2);
+    expect(v.h().positionOf("a")).toEqual([Math.fround(next.nodes[0].x!), 30, 0]);
+  });
+});
+
+describe("completed move activity", () => {
+  const moves = (activity: ReturnType<typeof vi.fn>) => activity.mock.calls.map(([e]) => e as GraphActivity).filter((e) => e.type === "move");
+
+  it.each(["pointer", "keyboard", "api", "agent"])("reports one %s move beside the completion callback", (path) => {
+    const activity = vi.fn(), completed = vi.fn();
+    const v = mount({ nodesMovable: true, selected: "a", onActivity: activity, onNodeMove: completed }); activity.mockClear();
+    if (path === "pointer") {
+      const end = v.drag(); expect(moves(activity)).toEqual([]); v.pointer("pointerup", end.x, end.y);
+    } else if (path === "keyboard") {
+      v.canvas.focus(); v.key("keydown", "ArrowRight", { altKey: true }); expect(moves(activity)).toEqual([]); v.key("keyup", "Alt");
+    } else act(() => { v.h().moveNode("a", { x: 20, y: 30 }, path === "agent" ? { source: "agent" } : undefined); });
+    expect(moves(activity)).toEqual([{ type: "move", id: "a", source: path === "api" || path === "agent" ? path : "user", at: expect.any(Number) }]);
+    expect(completed).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks synthetic moves and reports them even when onNodeMove is absent", () => {
+    const activity = vi.fn(); const input = { ...data, nodes: [{ ...data.nodes[0], synthetic: true }, data.nodes[1]] };
+    const v = mount({ data: input, nodesMovable: true, onActivity: activity }); activity.mockClear();
+    act(() => { v.h().moveNode("a", { x: 20, y: 30 }, { source: "agent" }); });
+    expect(moves(activity)).toEqual([{ type: "move", id: "a", source: "agent", synthetic: true, at: expect.any(Number) }]);
+  });
+
+  it("emits no move while dragging, after cancellation, or for refused handle calls", () => {
+    const activity = vi.fn(); const v = mount({ nodesMovable: true, selected: "a", onActivity: activity }); activity.mockClear();
+    let end = v.drag(); expect(moves(activity)).toEqual([]); v.key("keydown", "Escape"); v.pointer("pointerup", end.x, end.y);
+    v.canvas.focus(); v.key("keydown", "ArrowRight", { altKey: true }); act(() => v.canvas.blur()); v.key("keyup", "Alt");
+    v.render({ nodesMovable: false, onActivity: activity });
+    expect(v.h().moveNode("a", { x: 1, y: 2 })).toBe(false);
+    expect(v.h().moveNode("missing", { x: 1, y: 2 })).toBe(false);
+    expect(moves(activity)).toEqual([]);
+  });
 });
 afterEach(() => { act(() => root.unmount()); container.remove(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 

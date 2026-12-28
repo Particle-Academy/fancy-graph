@@ -148,11 +148,12 @@ export interface GraphActivity {
    * paused or resumed (`id` is `"paused"` or `"running"`). `"constellation"`:
    * a constellation was selected (`id`) or cleared (`null`). `"fullscreen"`:
    * the view entered (`id` `"on"`) or left (`"off"`) full screen.
+   * `"move"`: a permitted 2D node move completed (`id` is the node's id).
    */
-  type: "select" | "hover" | "focus" | "camera" | "search" | "layer" | "links" | "motion" | "constellation" | "fullscreen";
+  type: "select" | "hover" | "focus" | "camera" | "search" | "layer" | "links" | "motion" | "constellation" | "fullscreen" | "move";
   id?: string | null;
   source: GraphActivitySource;
   at: number;
-  /** Set on a select / hover / focus whose `id` is a view's synthetic node (a cosmos galaxy core), not an input node. */
+  /** Set on a select / hover / focus / move whose `id` is a view's synthetic node, not an input node. */
   synthetic?: true;
 }
